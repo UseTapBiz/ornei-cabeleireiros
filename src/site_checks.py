@@ -8,24 +8,52 @@ Avenza a ser classificada como `SEM SITE`.
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urlparse
 
 from src.config import MISSING
 
+# Sufixos, não hosts exatos: m.facebook.com e l.instagram.com também são externos.
 SOCIAL_HOSTS: frozenset[str] = frozenset(
     {
         "instagram.com",
         "facebook.com",
+        "fb.com",
         "wa.me",
         "whatsapp.com",
         "linktr.ee",
         "beacons.ai",
         "maptons.com",
         "nainter.net",
+        "tiktok.com",
+        "twitter.com",
+        "x.com",
+        "youtube.com",
+        "youtu.be",
+        "pinterest.com",
+        "linkedin.com",
+        "threads.net",
+        "telegram.me",
+        "t.me",
+        "bit.ly",
+        "tinyurl.com",
+        "t.co",
+        "goo.gl",
+        "is.gd",
+        "ow.ly",
+        "buff.ly",
+        "rebrand.ly",
+        "cutt.ly",
+        "s.id",
+        "google.com",
+        "g.co",
     }
 )
 
 _TRUE_VALUES = frozenset({"true", "1", "sim", "yes"})
+_DOMAIN_RE = re.compile(
+    r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+)
 
 
 def _as_bool(value: object) -> bool:
@@ -34,26 +62,45 @@ def _as_bool(value: object) -> bool:
     return str(value).strip().lower() in _TRUE_VALUES
 
 
+def _looks_like_host(host: str) -> bool:
+    """Aceita apenas nomes de domínio, não texto de template ou IP solto."""
+    return bool(_DOMAIN_RE.fullmatch(host))
+
+
 def _host(value: object) -> str | None:
     """Extrai o host de uma URL completa ou de um endereço sem esquema."""
     text = str(value or "").strip()
-    if not text or text == MISSING:
+    if not text or text == MISSING or "<" in text or ">" in text:
+        return None
+    if any(char.isspace() for char in text):
         return None
     if "://" not in text:
         text = f"http://{text}"
-    host = (urlparse(text).hostname or "").lower()
+    host = (urlparse(text).hostname or "").lower().rstrip(".")
     host = host[4:] if host.startswith("www.") else host
-    return host or None
+    return host if _looks_like_host(host) else None
+
+
+def _is_external_host(host: str | None) -> bool:
+    if not host:
+        return False
+    return any(host == suffix or host.endswith(f".{suffix}") for suffix in SOCIAL_HOSTS)
+
+
+def _check_value(raw: dict, checks: dict, key: str) -> object:
+    """`site_checks` é a fonte atual; o campo antigo só serve de fallback."""
+    if key in checks:
+        return checks.get(key)
+    return raw.get(key)
 
 
 def _own_domains(raw: dict, checks: dict) -> list[str]:
     """Domínios próprios apontados pelo Maps ou pela bio, na ordem observada."""
     domains: list[str] = []
     for key in ("maps_site_url", "instagram_bio_url"):
-        for source in (raw, checks):
-            host = _host(source.get(key))
-            if host and host not in SOCIAL_HOSTS and host not in domains:
-                domains.append(host)
+        host = _host(_check_value(raw, checks, key))
+        if host and not _is_external_host(host) and host not in domains:
+            domains.append(host)
     return domains
 
 
@@ -71,9 +118,9 @@ def evaluate_site_checks(raw: dict) -> tuple[bool, str, list[str]]:
     notes: list[str] = []
     unavailable: str | None = None
 
-    for value in (checks.get("maps_site_url"), checks.get("instagram_bio_url")):
-        host = _host(value)
-        if host in SOCIAL_HOSTS:
+    for key in ("maps_site_url", "instagram_bio_url"):
+        host = _host(_check_value(raw, checks, key))
+        if _is_external_host(host):
             notes.append(f"Link {host} não é site próprio.")
 
     for domain in _own_domains(raw, checks):
@@ -84,10 +131,12 @@ def evaluate_site_checks(raw: dict) -> tuple[bool, str, list[str]]:
     for candidate in candidates if isinstance(candidates, list) else []:
         if not isinstance(candidate, dict):
             continue
-        domain = str(candidate.get("domain") or "").strip()
+        domain = _host(candidate.get("domain"))
         if not domain:
             continue
-        domain = domain[4:] if domain.lower().startswith("www.") else domain
+        if _is_external_host(domain):
+            notes.append(f"Link {domain} não é site próprio.")
+            continue
         dns = str(candidate.get("dns") or "").strip().lower()
         http = str(candidate.get("http") or "").strip().lower()
 
@@ -97,6 +146,7 @@ def evaluate_site_checks(raw: dict) -> tuple[bool, str, list[str]]:
         if http == "failed":
             unavailable = unavailable or domain
             continue
+        # dns resolve com http desconhecido é dúvida: conta como site próprio.
         notes.append(f"Domínio {domain} responde como site próprio.")
         return False, "SITE FUNCIONAL", notes
 

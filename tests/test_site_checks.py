@@ -60,6 +60,63 @@ def test_domain_failing_twice_is_unavailable():
 
 def test_unknown_own_domain_is_treated_as_functional():
     raw = _raw()
-    raw["maps_site_url"] = "https://outro-dominio.com.br/"
+    raw["site_checks"]["maps_site_url"] = "https://outro-dominio.com.br/"
     confirmed, status, _ = evaluate_site_checks(raw)
     assert (confirmed, status) == (False, "SITE FUNCIONAL")
+
+
+def test_shortener_bio_link_is_not_own_site():
+    raw = _raw()
+    raw["site_checks"]["instagram_bio_url"] = "https://bit.ly/ornei"
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_tiktok_bio_link_is_not_own_site():
+    raw = _raw()
+    raw["site_checks"]["instagram_bio_url"] = "https://www.tiktok.com/@ornei"
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_social_subdomain_is_not_own_site():
+    raw = _raw()
+    raw["site_checks"]["maps_site_url"] = "https://m.facebook.com/ornei"
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_social_host_as_candidate_is_discarded():
+    raw = _raw()
+    raw["site_checks"]["candidate_domains"] = [
+        {"domain": "instagram.com", "dns": "resolve", "http": "functional"}
+    ]
+    confirmed, status, notes = evaluate_site_checks(raw)
+    assert (confirmed, status) == (True, "SEM SITE")
+    assert any("instagram.com" in note for note in notes)
+
+
+def test_template_placeholder_is_not_own_site():
+    raw = _raw()
+    raw["site_checks"]["maps_site_url"] = "<URL final do botão Site ou Não encontrado>"
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_invalid_candidate_entry_is_discarded():
+    raw = _raw()
+    raw["site_checks"]["candidate_domains"] = [
+        {"domain": "<dominio>", "dns": "resolve", "http": "functional"}
+    ]
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_site_checks_take_precedence_over_stale_top_level_link():
+    raw = _raw()
+    raw["maps_site_url"] = "https://site-antigo.com.br/"
+    raw["site_checks"]["maps_site_url"] = "https://www.instagram.com/salao/"
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_not_tested_http_keeps_doubt_as_functional():
+    raw = _raw()
+    raw["site_checks"]["candidate_domains"] = [
+        {"domain": "salao.com.br", "dns": "resolve", "http": "not_tested"}
+    ]
+    assert evaluate_site_checks(raw)[:2] == (False, "SITE FUNCIONAL")
