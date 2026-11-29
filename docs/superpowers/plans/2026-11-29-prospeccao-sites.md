@@ -196,7 +196,7 @@ Expected: FAIL com `ModuleNotFoundError: No module named 'src.scoring'`
 
 - [ ] **Step 3: Implementar `src/scoring.py`**
 
-Reputação: 20 com `reviews >= 50` e `rating >= 4.5`; 15 com `10 <= reviews <= 49` e `rating >= 4.0`; 10 com `1 <= reviews <= 9`; 0 se `reviews == 0`. Ausência: 20 se confirmada, senão 0. Captação: 20 se houver telefone ou whatsapp e o segmento depender de busca local (passar `return_potential >= 20` como proxy), 10 com apenas um canal, 0 sem nenhum. Contato: 10 com telefone + whatsapp + instagram, 5 com telefone ou whatsapp, 0 sem contato direto. Cada componente gera uma nota curta com o dado usado.
+Reputação: 20 com `reviews >= 50` e `rating >= 4.5`; 15 com `10 <= reviews <= 49` e `rating >= 4.0`; 10 com `1 <= reviews <= 9`; 0 se `reviews == 0`. Ausência: 20 se confirmada, senão 0. Captação (decisão de pre-flight, a regra do spec era ambígua): 20 se houver pelo menos um canal direto (telefone ou whatsapp) e `return_potential >= 20`; 10 se houver canal direto mas `return_potential == 10`; 0 se não houver canal. Contato: 10 com telefone + whatsapp + instagram, 5 com telefone ou whatsapp, 0 sem contato direto. Cada componente gera uma nota curta com o dado usado.
 
 - [ ] **Step 4: Rodar os testes e confirmar passagem**
 
@@ -295,7 +295,7 @@ Expected: FAIL com `ModuleNotFoundError: No module named 'src.sheet'`
 
 - [ ] **Step 3: Implementar `src/sheet.py`**
 
-`init_workbook`: criar as três abas com as 24 colunas na aba `Prospecção`, congelar `A2` e aplicar filtro `A1:X1`. `read_rows`: dict por linha, pulando cabeçalho e linhas vazias. `append_leads`: ler as chaves existentes nas abas `Prospecção` e `Secundários`, ignorar leads cuja chave já exista ou cuja chave se repita no próprio lote, gerar ID sequencial `P-0001`, preencher `Data da prospecção` com timestamp ISO da execução (data e horário), gravar `Site próprio`, `Situação do site`, pontuação e mensagem recebidas, e forçar `Status da prospecção = INITIAL_STATUS` e `Data do último contato = MISSING`. Leads com `Situação do site` diferente de `SEM SITE` vão para `Secundários`.
+`init_workbook`: criar as três abas com as 24 colunas na aba `Prospecção`, congelar `A2` e aplicar filtro `A1:X1`. `read_rows`: dict por linha, pulando cabeçalho e linhas vazias. `append_leads`: ler as chaves existentes nas abas `Prospecção` e `Secundários`, ignorar leads cuja chave já exista ou cuja chave se repita no próprio lote, gerar ID sequencial `P-0001`, preencher `Data da prospecção` com timestamp ISO da execução (data e horário), gravar `Site próprio`, `Situação do site`, pontuação e mensagem recebidas, e forçar `Status da prospecção = INITIAL_STATUS` e deixar `Data do último contato` vazia (`None`), conforme o design — `MISSING` é para dado não encontrado, não para contato ainda não realizado. Leads com `Situação do site` diferente de `SEM SITE` vão para `Secundários`.
 
 - [ ] **Step 4: Rodar os testes e confirmar passagem**
 
@@ -363,7 +363,9 @@ Expected: FAIL com `ModuleNotFoundError`
 
 - [ ] **Step 4: Implementar `src/pipeline.py`**
 
-`run_pipeline`: ler JSON do handoff, validar cada lead, descartar os com erro, montar `evidence` com `return_potential` do handoff, `reviews = avaliacoes`, `rating = nota`, `site_absence_confirmed = site_confirmado`, `contact_channels = contatos` e `has_instagram = "instagram" in contatos`. Calcular pontuação e classificação, gerar mensagem com `build_message(name, segmento, oportunidade)`, passar apenas os qualificados (`is_qualified`) para `append_leads`, chamar `build_stats` e `write_report` e devolver o dict de stats. Campo `pesquisadas` vem do handoff. Nunca alterar status de linha existente.
+`run_pipeline`: garantir que a planilha exista chamando `init_workbook(workbook)` antes de qualquer leitura (a função é idempotente), ler JSON do handoff, validar cada lead, descartar os com erro, montar `evidence` com `return_potential` do handoff, `reviews = avaliacoes`, `rating = nota`, `site_absence_confirmed = site_confirmado`, `contact_channels = contatos` e `has_instagram = "instagram" in contatos`. Calcular pontuação e classificação, gerar mensagem com `build_message(name, segmento, oportunidade)` e mapear os campos do handoff para as colunas da planilha (`nome→Nome da empresa`, `segmento→Segmento`, `cidade→Cidade`, `bairro→Bairro`, `endereco→Endereço completo`, `telefone→Telefone`, `whatsapp→WhatsApp`, `instagram→Instagram`, `facebook→Facebook`, `maps_url→Link do Google Maps`, `site_proprio→Site próprio`, `site_status→Situação do site`, `nota→Nota no Google`, `avaliacoes→Quantidade de avaliações`, `oportunidade→Principal oportunidade identificada`, pontuação→`Pontuação comercial`, classificação→`Classificação da oportunidade`, mensagem→`Mensagem personalizada`, justificativas→`Observações`). Passar apenas os qualificados (`is_qualified`) para `append_leads`, chamar `build_stats` e `write_report` e devolver o dict de stats. Campo `pesquisadas` vem do handoff. Nunca alterar status de linha existente.
+
+Acrescentar em `src/pipeline.py` o entry point `if __name__ == "__main__":` que usa `WORKBOOK`, `HANDOFF` e `REPORT_DIR` de `src/config.py`, chama `run_pipeline` com `datetime.now()` e imprime o dict de stats como JSON no stdout, para `python src/pipeline.py` funcionar como o prompt diário exige.
 
 - [ ] **Step 5: Rodar os testes e confirmar passagem**
 
