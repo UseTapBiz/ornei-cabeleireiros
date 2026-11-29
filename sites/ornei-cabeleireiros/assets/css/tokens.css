@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light;
+
+  --cream: #fff8ee;
+  --cream-deep: #ffefd8;
+  --ink: #1a1718;
+  --ink-soft: #5d5e63;
+  --caramel: #b4775d;
+  --caramel-deep: #8a4f38;
+  --blush: #f3ded3;
+  --line: rgba(26, 23, 24, 0.16);
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: clamp(1.25rem, 1vw + 1rem, 1.5rem);
+  --text-h2: clamp(2rem, 4vw + 0.75rem, 3.75rem);
+  --text-h1: clamp(2.75rem, 6vw + 1rem, 5.75rem);
+
+  --space-2xs: 0.5rem;
+  --space-xs: 0.875rem;
+  --space-sm: 1.5rem;
+  --space-md: 2.5rem;
+  --space-lg: clamp(3.5rem, 7vw, 7rem);
+  --space-xl: clamp(5rem, 10vw, 10rem);
+
+  --wrap: 72rem;
+  --radius: 2px;
+}
