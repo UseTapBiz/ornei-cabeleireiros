@@ -24,6 +24,7 @@ from src.config import (  # noqa: E402
 from src.messages import build_message  # noqa: E402
 from src.report import build_stats, write_report  # noqa: E402
 from src.scoring import classify, is_qualified, score_lead  # noqa: E402
+from src.site_checks import evaluate_site_checks  # noqa: E402
 from src.sheet import (  # noqa: E402
     append_leads,
     append_report_summary,
@@ -72,20 +73,6 @@ def _safe_float(value: object, default: float) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
-
-
-def _as_bool(value: object) -> bool:
-    """Interpreta booleanos explícitos e as strings positivas/negativas do handoff."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return value == 1
-    text = str(value or "").strip().lower()
-    if text in {"true", "1", "sim", "s", "yes"}:
-        return True
-    if text in {"false", "0", "não", "nao", "n", "no"}:
-        return False
-    return False
 
 
 def _suggestion(segmento: str, oportunidade: str) -> str:
@@ -164,8 +151,7 @@ def run_pipeline(handoff: Path, workbook: Path, report_dir: Path, now: datetime)
         if not segmento or segmento == MISSING:
             continue
 
-        site_status = str(clean.get("site_status") or MISSING).strip() or MISSING
-        site_confirmado = _as_bool(raw.get("site_confirmado", False))
+        site_confirmado, site_status, check_notes = evaluate_site_checks(raw)
         reviews = _safe_int(raw.get("avaliacoes", 0), 0)
         rating = _safe_float(raw.get("nota", 0.0), 0.0)
         return_potential = _safe_int(raw.get("return_potential", 0), 0)
@@ -180,6 +166,7 @@ def run_pipeline(handoff: Path, workbook: Path, report_dir: Path, now: datetime)
             "has_instagram": "instagram" in contatos,
         }
         score, notes = score_lead(evidence)
+        notes.extend(check_notes)
 
         key = normalize_key(
             str(clean.get("nome") or MISSING),
