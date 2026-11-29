@@ -120,3 +120,13 @@ def test_not_tested_http_keeps_doubt_as_functional():
         {"domain": "salao.com.br", "dns": "resolve", "http": "not_tested"}
     ]
     assert evaluate_site_checks(raw)[:2] == (False, "SITE FUNCIONAL")
+
+
+def test_legacy_short_positive_string_keeps_confirmation():
+    raw = {"site_status": "SEM SITE", "site_confirmado": "s"}
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_legacy_numeric_one_keeps_confirmation():
+    raw = {"site_status": "SEM SITE", "site_confirmado": 1.0}
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")

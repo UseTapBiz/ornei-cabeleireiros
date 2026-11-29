@@ -50,16 +50,25 @@ SOCIAL_HOSTS: frozenset[str] = frozenset(
     }
 )
 
-_TRUE_VALUES = frozenset({"true", "1", "sim", "yes"})
+_TRUE_VALUES = frozenset({"true", "1", "sim", "s", "yes"})
+_FALSE_VALUES = frozenset({"false", "0", "não", "nao", "n", "no"})
 _DOMAIN_RE = re.compile(
     r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 )
 
 
 def _as_bool(value: object) -> bool:
+    """Mantém a tabela do `_as_bool` original do pipeline para handoffs antigos."""
     if isinstance(value, bool):
         return value
-    return str(value).strip().lower() in _TRUE_VALUES
+    if isinstance(value, (int, float)):
+        return value == 1
+    text = str(value or "").strip().lower()
+    if text in _TRUE_VALUES:
+        return True
+    if text in _FALSE_VALUES:
+        return False
+    return False
 
 
 def _looks_like_host(host: str) -> bool:
