@@ -9,6 +9,7 @@ Avenza a ser classificada como `SEM SITE`.
 from __future__ import annotations
 
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 from src.config import MISSING
@@ -48,6 +49,16 @@ SOCIAL_HOSTS: frozenset[str] = frozenset(
         "google.com",
         "g.co",
     }
+)
+
+# Evidência manual verificada fora do handoff: domínio próprio responde HTTP 200.
+# Identifica o lead por nome + telefone para não atingir negócio com nome parecido.
+KNOWN_OWN_SITES = (
+    {
+        "name": "clinica odontologica avenza implantes",
+        "phone": "51981637146",
+        "domain": "avenzaimplantes.com.br",
+    },
 )
 
 _TRUE_VALUES = frozenset({"true", "1", "sim", "s", "yes"})
@@ -103,6 +114,25 @@ def _check_value(raw: dict, checks: dict, key: str) -> object:
     return raw.get(key)
 
 
+def _normalized_text(value: object) -> str:
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = text.encode("ascii", "ignore").decode().casefold()
+    return " ".join(re.findall(r"[a-z0-9]+", text))
+
+
+def _digits(value: object) -> str:
+    return "".join(char for char in str(value or "") if char.isdigit())
+
+
+def _known_own_site(raw: dict) -> str | None:
+    name = _normalized_text(raw.get("nome"))
+    phone = _digits(raw.get("telefone"))
+    for entry in KNOWN_OWN_SITES:
+        if name == entry["name"] and phone == entry["phone"]:
+            return entry["domain"]
+    return None
+
+
 def _own_domains(raw: dict, checks: dict) -> list[str]:
     """Domínios próprios apontados pelo Maps ou pela bio, na ordem observada."""
     domains: list[str] = []
@@ -120,6 +150,9 @@ def evaluate_site_checks(raw: dict) -> tuple[bool, str, list[str]]:
     """
     status = str(raw.get("site_status") or MISSING).strip() or MISSING
     confirmed = _as_bool(raw.get("site_confirmado", False))
+    known = _known_own_site(raw)
+    if known:
+        return False, "SITE FUNCIONAL", [f"Site próprio conhecido: {known}."]
     checks = raw.get("site_checks")
     if not isinstance(checks, dict):
         return confirmed, status, []

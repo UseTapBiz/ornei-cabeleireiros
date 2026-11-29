@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from src.site_checks import evaluate_site_checks
 
 
@@ -130,3 +133,37 @@ def test_legacy_short_positive_string_keeps_confirmation():
 def test_legacy_numeric_one_keeps_confirmation():
     raw = {"site_status": "SEM SITE", "site_confirmado": 1.0}
     assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def _avenza(**overrides):
+    lead = {
+        "nome": "Clínica Odontológica Avenza Implantes",
+        "telefone": "(51) 98163-7146",
+        "site_status": "SEM SITE",
+        "site_confirmado": True,
+    }
+    lead.update(overrides)
+    return lead
+
+
+def test_known_avenza_site_overrides_legacy_handoff():
+    confirmed, status, notes = evaluate_site_checks(_avenza())
+    assert (confirmed, status) == (False, "SITE FUNCIONAL")
+    assert any("avenzaimplantes.com.br" in note for note in notes)
+
+
+def test_known_avenza_site_overrides_new_checks():
+    raw = _avenza(site_checks={"candidate_domains": []})
+    assert evaluate_site_checks(raw)[:2] == (False, "SITE FUNCIONAL")
+
+
+def test_known_site_does_not_match_another_business():
+    raw = _avenza(nome="Outra Clínica", telefone="(51) 99999-0000")
+    assert evaluate_site_checks(raw)[:2] == (True, "SEM SITE")
+
+
+def test_checked_in_avenza_lead_is_not_sem_site():
+    path = Path(__file__).resolve().parents[1] / "data" / "handoff.json"
+    leads = json.loads(path.read_text(encoding="utf-8"))["leads"]
+    avenza = next(lead for lead in leads if lead["nome"].startswith("Clínica Odontológica Avenza"))
+    assert evaluate_site_checks(avenza)[:2] == (False, "SITE FUNCIONAL")
