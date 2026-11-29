@@ -1,6 +1,21 @@
 """Constantes compartilhadas do agente de prospecção."""
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+try:
+    BRASILIA_TZ = ZoneInfo("America/Sao_Paulo")
+except ZoneInfoNotFoundError:  # sistemas sem banco de fusos horários instalado
+    BRASILIA_TZ = timezone(timedelta(hours=-3), "America/Sao_Paulo")
+
+
+def as_brasilia(value: datetime) -> datetime:
+    """Interpreta valores ingênuos como hora de Brasília e converte os demais."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=BRASILIA_TZ)
+    return value.astimezone(BRASILIA_TZ)
+
 
 COLUMNS: tuple[str, ...] = (
     "ID",

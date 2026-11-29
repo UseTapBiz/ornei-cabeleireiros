@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from src.config import MISSING
+
 # Argumentos por grupo de segmento: afirmações gerais sobre o ramo, nunca sobre a empresa.
 # Palavras-chave são prefixos de token (também cobrem plurais e variantes como -ção/-ções).
 _SEGMENT_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
@@ -96,13 +98,17 @@ def build_message(
 ) -> str:
     """Monta uma abordagem curta em PT-BR, deixada para aprovação (sem envio)."""
     observed = str(opportunity or "").strip().rstrip(".!?").strip()
+    if observed == MISSING or not observed.strip(". "):
+        observed = ""
     lines = [
         f"Olá, {name.strip()}!",
-        f"Sou {professional}, desenvolvimento sites profissionais para negócios locais.",
+        f"Sou {professional}, desenvolvo sites profissionais para negócios locais.",
         f"Quem atua com {segment.strip()} sabe {_segment_hint(segment)}.",
     ]
     if observed:
         lines.append(f"Notei uma oportunidade: {observed}.")
+    else:
+        lines.append("Vale conferir como essas informações aparecem para quem procura o serviço.")
     lines.extend(
         (
             "Um site próprio organizaria essas informações e deixaria o contato mais simples.",

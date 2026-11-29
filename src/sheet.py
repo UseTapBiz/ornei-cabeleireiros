@@ -8,13 +8,29 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from src.config import COLUMNS, INITIAL_STATUS, MISSING
+from src.config import BRASILIA_TZ, COLUMNS, INITIAL_STATUS, MISSING, as_brasilia
 from src.validate import normalize_key
 
 SHEETS: tuple[str, ...] = ("Prospecção", "Secundários", "Relatórios")
 DATA_SHEETS: tuple[str, ...] = SHEETS[:2]
+REPORT_SHEET: str = SHEETS[2]
 NO_SITE: str = "SEM SITE"
 FILTER_REF: str = f"A1:{get_column_letter(len(COLUMNS))}1"
+REPORT_COLUMNS: tuple[str, ...] = (
+    "Data da execução",
+    "Pesquisadas",
+    "Sem site",
+    "Qualificadas",
+    "Descartadas",
+    "Média de pontuação",
+    "Top 1",
+    "Pontuação top 1",
+    "Top 2",
+    "Pontuação top 2",
+    "Top 3",
+    "Pontuação top 3",
+)
+REPORT_FILTER_REF: str = f"A1:{get_column_letter(len(REPORT_COLUMNS))}1"
 ID_PATTERN = re.compile(r"^P-(\d+)$")
 KEY_PATTERN = re.compile(r"^\s*key=([^;]*)(?:;\s*)?")
 
@@ -127,11 +143,17 @@ def _target_sheet(lead: dict) -> str:
     return DATA_SHEETS[1]
 
 
-def _write_header(ws: Worksheet) -> None:
-    for column, title in enumerate(COLUMNS, start=1):
+def _write_header(ws: Worksheet, columns: tuple[str, ...], filter_ref: str) -> None:
+    for column, title in enumerate(columns, start=1):
         ws.cell(row=1, column=column, value=title)
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = FILTER_REF
+    ws.auto_filter.ref = filter_ref
+
+
+def _sheet_layout(sheet_name: str) -> tuple[tuple[str, ...], str]:
+    if sheet_name == REPORT_SHEET:
+        return REPORT_COLUMNS, REPORT_FILTER_REF
+    return COLUMNS, FILTER_REF
 
 
 def init_workbook(path: Path) -> None:
@@ -145,18 +167,17 @@ def init_workbook(path: Path) -> None:
                 if sheet_name not in wb.sheetnames:
                     wb.create_sheet(sheet_name)
                     changed = True
-                if sheet_name not in DATA_SHEETS:
-                    continue
+                columns, filter_ref = _sheet_layout(sheet_name)
                 ws = wb[sheet_name]
                 if all(cell.value is None for cell in ws[1]):
-                    _write_header(ws)
+                    _write_header(ws, columns, filter_ref)
                     changed = True
                 else:
                     if ws.freeze_panes != "A2":
                         ws.freeze_panes = "A2"
                         changed = True
-                    if ws.auto_filter.ref != FILTER_REF:
-                        ws.auto_filter.ref = FILTER_REF
+                    if ws.auto_filter.ref != filter_ref:
+                        ws.auto_filter.ref = filter_ref
                         changed = True
             if changed:
                 wb.save(path)
@@ -167,9 +188,9 @@ def init_workbook(path: Path) -> None:
     wb = Workbook()
     wb.remove(wb.active)
     for sheet_name in SHEETS:
-        wb.create_sheet(sheet_name)
-    for sheet_name in DATA_SHEETS:
-        _write_header(wb[sheet_name])
+        ws = wb.create_sheet(sheet_name)
+        columns, filter_ref = _sheet_layout(sheet_name)
+        _write_header(ws, columns, filter_ref)
     wb.save(path)
     wb.close()
 
@@ -188,6 +209,17 @@ def read_rows(path: Path) -> list[dict]:
                 {column: values[index] if index < len(values) else None for index, column in enumerate(COLUMNS)}
             )
         return rows
+    finally:
+        wb.close()
+
+
+def read_existing_keys(path: Path) -> set[str]:
+    """Reúne as chaves de dedup já gravadas nas abas de leads."""
+    if not path.exists():
+        return set()
+    wb = load_workbook(path, read_only=True, data_only=True)
+    try:
+        return _existing_keys(wb)
     finally:
         wb.close()
 
@@ -211,7 +243,7 @@ def _row_values(lead: dict, lead_id: str, timestamp: str, key: str) -> list[obje
     return row
 
 
-def append_leads(path: Path, leads: list[dict]) -> list[str]:
+def append_leads(path: Path, leads: list[dict], now: datetime | None = None) -> list[str]:
     """Acrescenta leads novos, sem duplicatas nem sobrescrita, e devolve os IDs inseridos."""
     if not path.exists():
         init_workbook(path)
@@ -220,7 +252,8 @@ def append_leads(path: Path, leads: list[dict]) -> list[str]:
     try:
         seen = _existing_keys(wb)
         next_number = _next_id_number(wb)
-        timestamp = datetime.now().isoformat(timespec="seconds")
+        moment = as_brasilia(now) if now is not None else datetime.now(BRASILIA_TZ)
+        timestamp = moment.isoformat(timespec="seconds")
         for lead in leads:
             key = _lead_key(lead)
             if key in seen:
@@ -235,3 +268,29 @@ def append_leads(path: Path, leads: list[dict]) -> list[str]:
     finally:
         wb.close()
     return inserted
+
+
+def append_report_summary(path: Path, stats: dict, now: datetime | None = None) -> None:
+    """Acrescenta um resumo da execução na aba Relatórios, sem apagar resumos anteriores."""
+    if not path.exists():
+        init_workbook(path)
+    moment = as_brasilia(now) if now is not None else datetime.now(BRASILIA_TZ)
+    top = stats.get("top") or []
+    values: list[object] = [
+        moment.date().isoformat(),
+        int(stats.get("pesquisadas", 0) or 0),
+        int(stats.get("sem_site", 0) or 0),
+        int(stats.get("qualificadas", 0) or 0),
+        int(stats.get("descartadas", 0) or 0),
+        stats.get("media_pontuacao", 0),
+    ]
+    for index in range(3):
+        item = top[index] if index < len(top) else {}
+        values.append(str(item.get("nome") or MISSING) if item else MISSING)
+        values.append(int(item.get("pontuacao") or 0) if item else 0)
+    wb = load_workbook(path)
+    try:
+        wb[REPORT_SHEET].append(values)
+        wb.save(path)
+    finally:
+        wb.close()

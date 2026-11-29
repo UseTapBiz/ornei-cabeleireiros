@@ -59,5 +59,21 @@ def test_contatos_example_is_subset_placeholder():
 def test_site_funcional_goes_to_secondary_sheet():
     text = _text().upper()
     # Rule should explicitly name SITE FUNCIONAL as going to secundários
-    assert "SITE FUNCIONAL" in text and "SECUNDÁRIOS" in text or "SECUNDARIOS" in text
-    assert "SITE FUNCIONAL" in text and "VÃO PARA SECUNDÁRIOS" in text or "VÃO PARA SECUNDARIOS" in text or "VAI PARA SECUNDÁRIOS" in text or "VAI PARA SECUNDARIOS" in text
+    assert ("SITE FUNCIONAL" in text) and (
+        ("SECUNDÁRIOS" in text) or ("SECUNDARIOS" in text)
+    )
+    assert ("SITE FUNCIONAL" in text) and (
+        ("VÃO PARA SECUNDÁRIOS" in text)
+        or ("VÃO PARA SECUNDARIOS" in text)
+        or ("VAI PARA SECUNDÁRIOS" in text)
+        or ("VAI PARA SECUNDARIOS" in text)
+    )
+
+
+def test_prompt_states_literal_pipeline_command():
+    assert "Execute: `python src/pipeline.py`." in _text()
+
+
+def test_prompt_says_pipeline_consumes_the_handoff():
+    text = _text().lower()
+    assert ("data/handoff.json" in text) and ("o pipeline fará validação" in text)

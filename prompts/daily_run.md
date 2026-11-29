@@ -48,16 +48,16 @@ Você é o agente de prospecção comercial do Christiano. Execute esta rotina i
 
 Aplique a rubrica implementada em `src/scoring.py` (0–100), com justificativa baseada em dado observado. **A pontuação final e o corte ≥ 60 pertencem ao `src/pipeline.py`**; o agente não deve descartar um lead `SEM SITE` verificado por estimativa própria de score. Inclua todo `SEM SITE` verificado no handoff e deixe o pipeline decidir a qualificação final e o limite de 10.
 
-- Retorno com site (0–30, `return_potential`): 30 se o segmento depende de agendamento/catálogo/portfólio e há perfil público ativo; 20 se depende mas o perfil é escasso; 10 se o benefício marginal. Use essa regra por dependência/evidência, não por lista de segmentos de alta/média prioridade (prioridade só orienta a ordem de pesquisa).
+- Retorno com site (0–30, `return_potential`): 30 se o segmento depende de agendamento/catálogo/portfólio e há perfil público ativo; 20 se depende mas o perfil é escasso; 10 se o benefício marginal. Sem evidência informada, são 0 pontos. Use essa regra por dependência/evidência, não por lista de segmentos de alta/média prioridade (prioridade só orienta a ordem de pesquisa).
 - Presença e reputação (0–20): 20 com ≥50 avaliações e nota ≥4,5; 15 com 10–49 avaliações e nota ≥4,0; 10 com 1–9 avaliações; 0 sem avaliações.
 - Ausência confirmada de site (0 ou 20): 20 somente após as duas verificações; 0 se qualquer uma encontrar site próprio.
 - Captação de clientes (0–20): conforme `src/scoring.py`, 20 quando há canal direto (`telefone` ou `whatsapp`) e `return_potential >= 20`; 10 quando há canal direto e `return_potential == 10`; 0 sem telefone ou whatsapp verificados.
 - Facilidade de contato (0–10): 10 com WhatsApp + telefone + Instagram; 5 com telefone ou WhatsApp; 0 sem contato direto.
 
 Regras de campos do handoff:
-- `return_potential` = 30/20/10 pela mesma regra de dependência/evidência acima (não use lista de segmentos de alta/média prioridade como mapeamento alternativo).
-- `contatos` = subconjunto dos presentes/publicados entre `telefone`, `whatsapp`, `instagram`.
-- `site_confirmado` = true somente após as duas verificações.
+- `return_potential` = 30/20/10 pela mesma regra de dependência/evidência acima (não use lista de segmentos de alta/média prioridade como mapeamento alternativo). Ausente ou `Não encontrado` = 0 pontos.
+- `contatos` = subconjunto dos presentes/publicados entre `telefone`, `whatsapp`, `instagram`; o pipeline só pontua canais corroborados pelos campos preenchidos e válidos do lead.
+- `site_confirmado` = true (ou `1`/`sim`) somente após as duas verificações; `false`, `0`, `não` ou valor desconhecido contam como false.
 - Inclua todo lead `SEM SITE` verificado no handoff; o `src/pipeline.py` aplica o corte ≥ 60 e o máximo de **10** por dia na planilha principal.
 
 ## 6) Mensagem personalizada
