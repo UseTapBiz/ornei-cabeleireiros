@@ -34,15 +34,19 @@ Você é o agente de prospecção comercial do Christiano. Execute esta rotina i
 
 ## 4) Segunda verificação do site e classificação
 
-1. Confirme ausência de site com **duas verificações** antes de classificar como `SEM SITE`:
-   - Verificação 1: campo de site do perfil no Maps está vazio/ausente.
-   - Verificação 2: busca pública por nome + telefone + cidade; se telefone ausente, buscar por nome + cidade. Só marcar `site_confirmado=true` se nenhum site próprio for encontrado.
-2. Classifique a situação do site com as quatro situações do spec:
-   - `SEM SITE`: sem site próprio após as duas verificações. Instagram/Facebook/WhatsApp/Linktree/diretórios não contam como site próprio.
-   - `SITE INDISPONÍVEL`: domínio aparece no perfil, mas falha em duas tentativas (erro HTTP, timeout ou domínio estacionado).
+1. Antes de classificar como `SEM SITE`, faça **quatro checagens** no navegador real e registre o resultado de cada uma:
+   - Checagem 1 — campo "Site" do perfil no Maps: abra o destino real do botão e anote a URL final. Se o botão levar a Instagram, Facebook, WhatsApp, Linktree, Beacons ou diretório, **não** é site próprio.
+   - Checagem 2 — bio do Instagram oficial: abra o perfil e anote o link da bio. WhatsApp, redes sociais, Linktree e Beacons não contam; apenas domínio próprio funcional conta.
+   - Checagem 3 — busca pública por nome + telefone + cidade; se telefone ausente, buscar por nome + cidade. Facebook, Instagram e diretórios não são site próprio.
+   - Checagem 4 — para cada domínio próprio citado em qualquer fonte, teste DNS e HTTP (`dominio.com.br`, `www.dominio.com.br`, `http://` e `https://`). Registre `dns` como `resolve` ou `nxdomain` e `http` como `functional`, `failed` (somente após duas tentativas) ou `not_tested`. Domínio sem DNS é domínio morto, não site funcional.
+2. Regras de rejeição: Instagram, Facebook, WhatsApp, Linktree, Beacons, encurtadores e diretórios nunca contam como site próprio; domínio citado só por diretório e sem DNS é falso positivo; na dúvida sobre um domínio próprio, classifique como `SITE FUNCIONAL` — nunca como `SEM SITE`.
+3. Classifique a situação do site com as quatro situações do spec:
+   - `SEM SITE`: nenhum site próprio funcional após as quatro checagens. Só marcar `site_confirmado=true` quando todas tiverem sido registradas.
+   - `SITE INDISPONÍVEL`: domínio próprio aparece, resolve DNS, mas falha em duas tentativas de HTTP (erro, timeout ou estacionamento).
    - `SITE DESATUALIZADO`: responde, mas com sinal objetivo e visível de abandono (conteúdo manifestamente antigo, páginas quebradas, informação que contradiz o perfil).
    - `SITE FUNCIONAL`: responde com conteúdo coerente. Na dúvida, sem sinal objetivo, classificar como `SITE FUNCIONAL`.
-3. Apenas leads `SEM SITE` entram na aba principal conforme decisão do `src/pipeline.py`; `SITE INDISPONÍVEL`, `SITE DESATUALIZADO` e `SITE FUNCIONAL` vão para secundários. O agente deve incluir todo `SEM SITE` verificado no handoff e deixar o corte final para o pipeline.
+4. Registre as quatro checagens em `site_checks` no handoff (schema na seção 7). O `src/pipeline.py` usa essa evidência para confirmar ou rebaixar a classificação; não pule o registro.
+5. Apenas leads `SEM SITE` entram na aba principal conforme decisão do `src/pipeline.py`; `SITE INDISPONÍVEL`, `SITE DESATUALIZADO` e `SITE FUNCIONAL` vão para secundários. O agente deve incluir todo `SEM SITE` verificado no handoff e deixar o corte final para o pipeline.
 
 ## 5) Pontuar e qualificar
 
@@ -50,14 +54,14 @@ Aplique a rubrica implementada em `src/scoring.py` (0–100), com justificativa 
 
 - Retorno com site (0–30, `return_potential`): 30 se o segmento depende de agendamento/catálogo/portfólio e há perfil público ativo; 20 se depende mas o perfil é escasso; 10 se o benefício marginal. Sem evidência informada, são 0 pontos. Use essa regra por dependência/evidência, não por lista de segmentos de alta/média prioridade (prioridade só orienta a ordem de pesquisa).
 - Presença e reputação (0–20): 20 com ≥50 avaliações e nota ≥4,5; 15 com 10–49 avaliações e nota ≥4,0; 10 com 1–9 avaliações; 0 sem avaliações.
-- Ausência confirmada de site (0 ou 20): 20 somente após as duas verificações; 0 se qualquer uma encontrar site próprio.
+- Ausência confirmada de site (0 ou 20): 20 somente após as quatro checagens da seção 4; 0 se qualquer uma encontrar site próprio.
 - Captação de clientes (0–20): conforme `src/scoring.py`, 20 quando há canal direto (`telefone` ou `whatsapp`) e `return_potential >= 20`; 10 quando há canal direto e `return_potential == 10`; 0 sem telefone ou whatsapp verificados.
 - Facilidade de contato (0–10): 10 com WhatsApp + telefone + Instagram; 5 com telefone ou WhatsApp; 0 sem contato direto.
 
 Regras de campos do handoff:
 - `return_potential` = 30/20/10 pela mesma regra de dependência/evidência acima (não use lista de segmentos de alta/média prioridade como mapeamento alternativo). Ausente ou `Não encontrado` = 0 pontos.
 - `contatos` = subconjunto dos presentes/publicados entre `telefone`, `whatsapp`, `instagram`; o pipeline só pontua canais corroborados pelos campos preenchidos e válidos do lead.
-- `site_confirmado` = true (ou `1`/`sim`) somente após as duas verificações; `false`, `0`, `não` ou valor desconhecido contam como false.
+- `site_confirmado` = true (ou `1`/`sim`) somente após as quatro checagens da seção 4; `false`, `0`, `não` ou valor desconhecido contam como false.
 - Inclua todo lead `SEM SITE` verificado no handoff; o `src/pipeline.py` aplica o corte ≥ 60 e o máximo de **10** por dia na planilha principal.
 
 ## 6) Mensagem personalizada
@@ -84,6 +88,14 @@ Para cada lead qualificado, escreva mensagem em PT-BR, 6 a 8 linhas, pronta para
          "maps_url": "...",
          "site_proprio": "...",
          "site_status": "...",
+        "site_checks": {
+          "maps_site_url": "<URL final do botão Site ou Não encontrado>",
+          "instagram_bio_url": "<link da bio ou Não encontrado>",
+          "public_search": "<resumo do que apareceu ou Não encontrado>",
+          "candidate_domains": [
+            {"domain": "<dominio>", "dns": "<resolve|nxdomain>", "http": "<functional|failed|not_tested>"}
+          ]
+        },
          "nota": <number|string>,
          "avaliacoes": <number|string>,
          "return_potential": <30|20|10>,
@@ -94,7 +106,7 @@ Para cada lead qualificado, escreva mensagem em PT-BR, 6 a 8 linhas, pronta para
      ]
    }
    ```
-2. Inclua todos os leads relevantes coletados; o pipeline fará validação, dedup, pontuação final, corte e escrita. Garanta que os campos acima estejam presentes.
+2. Inclua todos os leads relevantes coletados; o pipeline fará validação, dedup, pontuação final, corte e escrita. Garanta que os campos acima estejam presentes; `site_checks` é opcional para handoffs antigos, mas obrigatório para todo lead `SEM SITE` recém-coletado.
 3. Execute: `python src/pipeline.py`.
 4. Confira a saída JSON e os arquivos gerados (`prospeccao.xlsx`, `relatorios/YYYY-MM-DD.md`).
 
@@ -103,7 +115,7 @@ Para cada lead qualificado, escreva mensagem em PT-BR, 6 a 8 linhas, pronta para
 Antes de concluir, confira:
 - Sem duplicatas na planilha.
 - Telefones no formato `(DD) 9XXXX-XXXX` quando completo, senão `Não encontrado`.
-- Ausência de site confirmada para leads `SEM SITE`.
+- Ausência de site confirmada para leads `SEM SITE`, com `site_checks` preenchido: URL final do botão Site do Maps, link da bio do Instagram, resumo da busca pública e `candidate_domains` com DNS/HTTP de cada domínio citado.
 - Mensagens personalizadas com nome e segmento corretos.
 - Status de novos leads como `Aguardando aprovação`.
 - Nenhuma mensagem enviada.
