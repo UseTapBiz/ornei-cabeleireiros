@@ -34,6 +34,7 @@ Acesse `http://localhost:8765`.
 | "Preparamos uma nova Casa, mas, com a mesma ESSÊNCIA! Venha nos visitar!" e estacionamento por conta da casa | Publicação pública no Instagram |
 | "Há mais de 31 anos, com você" | Publicação pública no Instagram |
 | Facebook `NHBeautyByOrnei` | Página pública da empresa no Facebook |
+| Link "Ver no Google Maps" | URL do perfil da Ornei registrada no handoff da prospecção |
 
 Não há números de avaliações, depoimentos, clientes ou resultados na página. Endereços divergentes encontrados em diretórios antigos foram descartados.
 
