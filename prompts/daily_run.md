@@ -29,36 +29,36 @@ Você é o agente de prospecção comercial do Christiano. Execute esta rotina i
 1. Pesquise por segmento/cidade, priorizando segmentos de alta prioridade e depois média, nas cidades de Porto Alegre e região metropolitana conforme o spec.
 2. Use o navegador real (tools.browse) para abrir Google Maps/páginas públicas. Trabalhe em ritmo humano.
 3. Para cada empresa aberta e verificada, colete **todos** os campos públicos pedidos no spec: nome, segmento, cidade, bairro, endereço, telefone, WhatsApp, Instagram, Facebook, link do Maps, nota, quantidade de avaliações, site próprio/situação do site. Campo não encontrado = `Não encontrado`.
-4. Nome ausente: descartar (não há como identificar). Telefone ausente: manter o lead, fazer dedup por nome+cidade e gravar `Não encontrado` em telefone/WhatsApp.
+4. Nome ausente: descartar (não há como identificar). Telefone ausente: manter o lead, fazer dedup por nome+cidade e gravar `Não encontrado` em telefone/WhatsApp; na segunda verificação do site, buscar por nome + cidade.
 5. Conte `pesquisadas` como cada empresa aberta e verificada na execução.
 
 ## 4) Segunda verificação do site e classificação
 
 1. Confirme ausência de site com **duas verificações** antes de classificar como `SEM SITE`:
    - Verificação 1: campo de site do perfil no Maps está vazio/ausente.
-   - Verificação 2: busca pública por nome + telefone + cidade; só marcar `site_confirmado=true` se nenhum site próprio for encontrado.
+   - Verificação 2: busca pública por nome + telefone + cidade; se telefone ausente, buscar por nome + cidade. Só marcar `site_confirmado=true` se nenhum site próprio for encontrado.
 2. Classifique a situação do site com as quatro situações do spec:
    - `SEM SITE`: sem site próprio após as duas verificações. Instagram/Facebook/WhatsApp/Linktree/diretórios não contam como site próprio.
    - `SITE INDISPONÍVEL`: domínio aparece no perfil, mas falha em duas tentativas (erro HTTP, timeout ou domínio estacionado).
    - `SITE DESATUALIZADO`: responde, mas com sinal objetivo e visível de abandono (conteúdo manifestamente antigo, páginas quebradas, informação que contradiz o perfil).
    - `SITE FUNCIONAL`: responde com conteúdo coerente. Na dúvida, sem sinal objetivo, classificar como `SITE FUNCIONAL`.
-3. Apenas `SEM SITE` com pontuação ≥ 60 entra na aba principal; `SITE INDISPONÍVEL`/`SITE DESATUALIZADO` vão para secundários; `SITE FUNCIONAL` não ocupa vaga principal.
+3. Apenas leads `SEM SITE` entram na aba principal conforme decisão do `src/pipeline.py`; `SITE INDISPONÍVEL`, `SITE DESATUALIZADO` e `SITE FUNCIONAL` vão para secundários. O agente deve incluir todo `SEM SITE` verificado no handoff e deixar o corte final para o pipeline.
 
 ## 5) Pontuar e qualificar
 
-Aplique a rubrica do design (0–100), com justificativa baseada em dado observado:
+Aplique a rubrica implementada em `src/scoring.py` (0–100), com justificativa baseada em dado observado. **A pontuação final e o corte ≥ 60 pertencem ao `src/pipeline.py`**; o agente não deve descartar um lead `SEM SITE` verificado por estimativa própria de score. Inclua todo `SEM SITE` verificado no handoff e deixe o pipeline decidir a qualificação final e o limite de 10.
 
-- Retorno com site (0–30): 30 se segmento depende de agendamento/catálogo/portfólio e há perfil público ativo; 20 se depende mas perfil é escasso; 10 se benefício marginal.
+- Retorno com site (0–30, `return_potential`): 30 se o segmento depende de agendamento/catálogo/portfólio e há perfil público ativo; 20 se depende mas o perfil é escasso; 10 se o benefício marginal. Use essa regra por dependência/evidência, não por lista de segmentos de alta/média prioridade (prioridade só orienta a ordem de pesquisa).
 - Presença e reputação (0–20): 20 com ≥50 avaliações e nota ≥4,5; 15 com 10–49 avaliações e nota ≥4,0; 10 com 1–9 avaliações; 0 sem avaliações.
 - Ausência confirmada de site (0 ou 20): 20 somente após as duas verificações; 0 se qualquer uma encontrar site próprio.
-- Captação de clientes (0–20): 20 com WhatsApp ou telefone publicado e serviço procurado por busca local; 10 com apenas um dos dois; 0 sem contato.
+- Captação de clientes (0–20): conforme `src/scoring.py`, 20 quando há canal direto (`telefone` ou `whatsapp`) e `return_potential >= 20`; 10 quando há canal direto e `return_potential == 10`; 0 sem telefone ou whatsapp verificados.
 - Facilidade de contato (0–10): 10 com WhatsApp + telefone + Instagram; 5 com telefone ou WhatsApp; 0 sem contato direto.
 
 Regras de campos do handoff:
-- `return_potential` = 30 para segmento de alta prioridade com perfil público ativo, 20 para alta prioridade com perfil escasso, 10 para os demais.
-- `contatos` = subconjunto de `telefone`, `whatsapp`, `instagram` que estejam presentes/publicados.
+- `return_potential` = 30/20/10 pela mesma regra de dependência/evidência acima (não use lista de segmentos de alta/média prioridade como mapeamento alternativo).
+- `contatos` = subconjunto dos presentes/publicados entre `telefone`, `whatsapp`, `instagram`.
 - `site_confirmado` = true somente após as duas verificações.
-- Apenas leads `SEM SITE` com score ≥ 60 entram na planilha principal. Máximo de **10** por dia.
+- Inclua todo lead `SEM SITE` verificado no handoff; o `src/pipeline.py` aplica o corte ≥ 60 e o máximo de **10** por dia na planilha principal.
 
 ## 6) Mensagem personalizada
 
@@ -88,7 +88,7 @@ Para cada lead qualificado, escreva mensagem em PT-BR, 6 a 8 linhas, pronta para
          "avaliacoes": <number|string>,
          "return_potential": <30|20|10>,
          "site_confirmado": <true|false>,
-         "contatos": ["telefone","whatsapp","instagram"],
+         "contatos": ["<subset dos presentes: telefone|whatsapp|instagram>"],
          "oportunidade": "..."
        }
      ]
