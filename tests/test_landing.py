@@ -12,6 +12,11 @@ def test_landing_uses_only_verified_claims():
         assert invented not in html
 
 
+def test_landing_declares_favicon():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="icon"' in html
+
+
 def test_landing_local_assets_exist():
     html = (SITE / "index.html").read_text(encoding="utf-8")
     for ref in ("tokens.css", "base.css", "components.css", "sections.css", "main.js"):
