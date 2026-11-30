@@ -314,3 +314,38 @@ def test_literal_pipeline_command_runs_from_project_root(tmp_path: Path):
     )
     assert as_module.returncode == 0, as_module.stderr
     assert json.loads(as_module.stdout)["qualificadas"] == 0
+
+
+def test_pipeline_routes_functional_domain_to_secondary(tmp_path: Path):
+    lead = _lead("Com Domínio", "(51) 99999-1234")
+    lead["site_checks"] = {
+        "maps_site_url": "https://www.instagram.com/salao/",
+        "instagram_bio_url": "Não encontrado",
+        "public_search": "Instagram e diretórios",
+        "candidate_domains": [{"domain": "salao.com.br", "dns": "resolve", "http": "functional"}],
+    }
+    _write_handoff(tmp_path / "h.json", [lead])
+    wb = tmp_path / "p.xlsx"
+    stats = run_pipeline(tmp_path / "h.json", wb, tmp_path / "relatorios", datetime(2026, 11, 29, 8, 0))
+    assert stats["qualificadas"] == 0
+    assert stats["sem_site"] == 0
+    assert read_rows(wb) == []
+    book = load_workbook(wb)
+    secondary = [row[2] for row in book["Secundários"].iter_rows(min_row=2, values_only=True) if row[2]]
+    book.close()
+    assert secondary == ["Com Domínio"]
+
+
+def test_pipeline_records_check_notes_in_observations(tmp_path: Path):
+    lead = _lead("Sem Site", "(51) 99999-1234")
+    lead["site_checks"] = {
+        "maps_site_url": "https://www.instagram.com/salao/",
+        "instagram_bio_url": "https://wa.me/5551999999999",
+        "public_search": "Facebook e diretórios",
+        "candidate_domains": [{"domain": "salao.com.br", "dns": "nxdomain", "http": "not_tested"}],
+    }
+    _write_handoff(tmp_path / "h.json", [lead])
+    wb = tmp_path / "p.xlsx"
+    run_pipeline(tmp_path / "h.json", wb, tmp_path / "relatorios", datetime(2026, 11, 29, 8, 0))
+    assert "instagram" in read_rows(wb)[0]["Observações"].lower()
+    assert "sem dns" in read_rows(wb)[0]["Observações"].lower()
