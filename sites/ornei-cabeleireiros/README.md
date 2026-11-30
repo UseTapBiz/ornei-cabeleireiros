@@ -49,10 +49,9 @@ As fotos vêm do perfil público `https://www.instagram.com/orneicabeleireiros/`
 | `publicacao-ornei.jpg` | `656395150` | Sem legenda descritiva; `alt` automático do Instagram |
 | `vitrine-ornei.jpg` | `801580866` | `alt` automático do Instagram descrevendo possível imagem de vitrine |
 
-**Uso provisório:** antes de publicar, a Ornei precisa autorizar expressamente o uso dessas fotos. A substituição por material enviado pelo salão é preferível.
+**Autorização:** o uso destas fotos foi autorizado pelo responsável pelo projeto em 29/11/2026, conforme confirmado ao agente. A substituição por material enviado pelo salão continua preferível.
 
 ## Pendências para publicação
 
-- Autorização da Ornei para as fotos.
 - Domínio definitivo para ajustar `og:image`, canonical e sitemap.
 - Revisão final do texto pela empresa.
