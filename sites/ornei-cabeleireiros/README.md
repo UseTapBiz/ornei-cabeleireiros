@@ -1,6 +1,6 @@
-# Prévia local — Ornei Cabeleireiros
+# Ornei Cabeleireiros — landing
 
-Landing estática, sem build, sem backend e sem credenciais. Nada foi publicado.
+Landing estática, sem build, sem backend e sem credenciais. Publicada na Cloudflare Pages (plano Free) em `https://ornei-cabeleireiros.pages.dev/`, a partir da branch `master` do repositório `UseTapBiz/ornei-cabeleireiros`.
 
 ## Como abrir
 
@@ -51,7 +51,21 @@ As fotos vêm do perfil público `https://www.instagram.com/orneicabeleireiros/`
 
 **Autorização:** o uso destas fotos foi autorizado pelo responsável pelo projeto em 29/11/2026, conforme confirmado ao agente. A substituição por material enviado pelo salão continua preferível.
 
-## Pendências para publicação
+## Configuração do deploy
+
+| Campo | Valor |
+|---|---|
+| Plataforma | Cloudflare Pages — Free |
+| Repositório | `UseTapBiz/ornei-cabeleireiros` |
+| Branch de produção | `master` |
+| Preset da estrutura | Nenhum |
+| Comando da build | vazio |
+| Diretório de saída da build | `sites/ornei-cabeleireiros` |
+| URL pública | `https://ornei-cabeleireiros.pages.dev/` |
+
+O GitHub App da Cloudflare recebeu acesso somente a este repositório.
+
+## Pendências
 
 - Domínio definitivo para ajustar `og:image`, canonical e sitemap.
 - Revisão final do texto pela empresa.
